@@ -1,0 +1,20 @@
+[project]
+name = "dash-interativo"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "nunesflavio",email = "pnunesflavio@gmail.com"}
+]
+readme = "README.md"
+requires-python = ">=3.14,<4.0"
+dependencies = [
+    "flask (>=3.1.3,<4.0.0)",
+    "flask-cors (>=6.0.5,<7.0.0)"
+]
+
+[tool.poetry]
+packages = [{include = "dash_interativo", from = "src"}]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

@@ -1,0 +1,36 @@
+### GET request to example server
+GET https://examples.http-client.intellij.net/get
+    ?generated-in=PyCharm
+
+###
+
+### GET request listar
+GET http://127.0.0.1:5000/listar
+Accept: application/json
+
+###
+
+### Send request with dynamic variables in request's body
+POST http://127.0.0.1:5000/leitura
+Content-Type: application/json
+
+{
+  "id": "{{$random.uuid}}",
+  "motor": "Matrix",
+  "temperatura": "87",
+  "corrente": "10"
+}
+
+###
+
+### Send request with dynamic variables in request's body
+POST http://10.87.39.132:8000/leitura
+Content-Type: application/json
+
+{
+  "motor": "Matrix",
+  "temperatura": "48",
+  "corrente": "62"
+}
+
+###

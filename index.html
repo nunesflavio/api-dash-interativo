@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Supervisório da Fábrica</title>
+
+  <!-- Biblioteca Chart.js carregada via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    /* Estilos gerais da página */
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background-color: #f4f6f8;
+      color: #222;
+      margin: 0;
+      padding: 24px;
+    }
+
+    /* Container centralizado */
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      background-color: #ffffff;
+      padding: 24px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    }
+
+    h1 {
+      margin-top: 0;
+      margin-bottom: 6px;
+      color: #1f3a5f;
+    }
+
+    h2 {
+      margin-top: 28px;
+      margin-bottom: 12px;
+      font-size: 18px;
+      color: #1f3a5f;
+    }
+
+    /* Barra de status da última atualização */
+    #status {
+      font-size: 14px;
+      color: #555;
+      margin-top: 0;
+      margin-bottom: 20px;
+    }
+
+    #status.erro {
+      color: #c0392b;
+      font-weight: bold;
+    }
+
+    /* Painel no topo para envio manual via POST (JSON) */
+    .painel-post {
+      background-color: #f8fafc;
+      border: 1px solid #d9e2ec;
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 24px;
+    }
+
+    .painel-post h2 {
+      margin-top: 0;
+      margin-bottom: 12px;
+    }
+
+    .post-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .campo-grupo {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .campo-grupo.largura-total {
+      grid-column: 1 / -1;
+    }
+
+    .campo-rotulo {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: bold;
+      color: #1f3a5f;
+    }
+
+    .campo-grupo input[type="text"],
+    .campo-grupo input[type="number"],
+    .campo-grupo input[type="url"] {
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .campo-grupo input:disabled {
+      background-color: #e9ecef;
+      color: #888;
+    }
+
+    /* Montador do endereço IP da rede (10.87.39.?:8000/leitura) */
+    .ip-linha {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ip-fixo {
+      font-family: monospace;
+      font-size: 14px;
+      background-color: #e2e8f0;
+      color: #1f3a5f;
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-weight: bold;
+    }
+
+    .ip-octeto {
+      width: 78px;
+      text-align: center;
+      font-family: monospace;
+      font-weight: bold;
+    }
+
+    .toggle-local {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-left: 12px;
+      font-size: 13px;
+      color: #475569;
+      cursor: pointer;
+    }
+
+    .post-acoes {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      margin-top: 14px;
+    }
+
+    .btn-enviar {
+      background-color: #1f3a5f;
+      color: #ffffff;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .btn-enviar:hover {
+      background-color: #162c49;
+    }
+
+    #post-feedback {
+      font-size: 13px;
+      margin: 0;
+    }
+
+    #post-feedback.sucesso {
+      color: #1e8449;
+      font-weight: bold;
+    }
+
+    #post-feedback.erro {
+      color: #c0392b;
+      font-weight: bold;
+    }
+
+    .json-preview {
+      margin-top: 12px;
+      background-color: #1e293b;
+      color: #e2e8f0;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 13px;
+      overflow-x: auto;
+    }
+
+    /* Grade de cartões dos motores */
+    .cartoes-motores {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .cartao {
+      border-radius: 8px;
+      padding: 16px;
+      border-left: 6px solid #999;
+      background-color: #f8f9fa;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06);
+    }
+
+    /* Cores dos cartões conforme a faixa de temperatura */
+    .cartao.verde {
+      background-color: #eafaf1;
+      border-left-color: #27ae60;
+      color: #145a32;
+    }
+
+    .cartao.amarelo {
+      background-color: #fef9e7;
+      border-left-color: #f1c40f;
+      color: #7d6608;
+    }
+
+    .cartao.vermelho {
+      background-color: #fdedec;
+      border-left-color: #e74c3c;
+      color: #78281f;
+    }
+
+    .cartao-titulo {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+
+    .cartao-titulo h3 {
+      margin: 0;
+      font-size: 16px;
+    }
+
+    .cartao-badge {
+      font-size: 11px;
+      font-weight: bold;
+      text-transform: uppercase;
+      padding: 3px 8px;
+      border-radius: 12px;
+      background-color: rgba(0, 0, 0, 0.08);
+    }
+
+    .cartao-metricas {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .metrica {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metrica-rotulo {
+      font-size: 12px;
+      opacity: 0.85;
+    }
+
+    .metrica-valor {
+      font-size: 24px;
+      font-weight: bold;
+      margin-top: 2px;
+    }
+
+    /* Área do gráfico de linha */
+    .grafico-box {
+      position: relative;
+      height: 320px;
+      margin-bottom: 28px;
+      padding: 12px;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      background-color: #ffffff;
+    }
+
+    /* Estilo da tabela de leituras */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead {
+      background-color: #1f3a5f;
+      color: #ffffff;
+    }
+
+    th, td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid #e0e0e0;
+    }
+
+    tbody tr:nth-child(even) {
+      background-color: #f9fbfc;
+    }
+
+    tbody tr:hover {
+      background-color: #eef4fa;
+    }
+
+    .vazio {
+      text-align: center;
+      color: #777;
+      font-style: italic;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Supervisório da Fábrica</h1>
+    <p id="status">Carregando leituras...</p>
+
+    <!-- Painel no topo para enviar uma leitura manual via POST (JSON) para PCs da rede ou local -->
+    <section class="painel-post">
+      <h2>Enviar Leitura Manual (POST JSON)</h2>
+      <form id="form-post-local">
+        <div class="post-grid">
+          <!-- Montador do IP de destino: altere apenas o final (1 a 255) ou marque "Usar meu local" -->
+          <div class="campo-grupo largura-total">
+            <label class="campo-rotulo" for="input-ip-final">Destino do POST (IP da rede 1 a 255)</label>
+            <div class="ip-linha">
+              <span class="ip-fixo">http://10.87.39.</span>
+              <input id="input-ip-final" class="ip-octeto" type="number" min="1" max="255" step="1" value="132" required>
+              <span class="ip-fixo">:8000/leitura</span>
+              <label class="toggle-local">
+                <input id="check-usar-local" type="checkbox">
+                Usar meu local (127.0.0.1:5000)
+              </label>
+            </div>
+          </div>
+
+          <!-- Campo Motor (pré-selecionado) -->
+          <div class="campo-grupo">
+            <label class="campo-rotulo">
+              <input id="check-motor" type="checkbox" checked>
+              Motor
+            </label>
+            <input id="input-motor" type="text" value="Motor Local" placeholder="Ex: Motor Ana">
+          </div>
+
+          <!-- Campo Temperatura (pré-selecionado) -->
+          <div class="campo-grupo">
+            <label class="campo-rotulo">
+              <input id="check-temperatura" type="checkbox" checked>
+              Temperatura (°C)
+            </label>
+            <input id="input-temperatura" type="number" step="any" value="55" placeholder="Ex: 55">
+          </div>
+
+          <!-- Campo Corrente Elétrica (pré-selecionado) -->
+          <div class="campo-grupo">
+            <label class="campo-rotulo">
+              <input id="check-corrente" type="checkbox" checked>
+              Corrente Elétrica (A)
+            </label>
+            <input id="input-corrente" type="number" step="any" value="4.2" placeholder="Ex: 4.2">
+          </div>
+        </div>
+
+        <!-- Pré-visualização em tempo real do JSON que será enviado -->
+        <pre id="json-preview" class="json-preview"></pre>
+
+        <div class="post-acoes">
+          <button type="submit" class="btn-enviar">Enviar POST (JSON)</button>
+          <p id="post-feedback"></p>
+        </div>
+      </form>
+    </section>
+
+    <!-- Cartões com a última leitura de cada motor -->
+    <h2>Última Leitura por Motor</h2>
+    <div id="cartoes-motores" class="cartoes-motores">
+      <p class="vazio">Aguardando leituras...</p>
+    </div>
+
+    <!-- Gráfico de temperatura de cada motor ao longo das leituras -->
+    <h2>Histórico de Temperatura por Motor (°C)</h2>
+    <div class="grafico-box">
+      <canvas id="grafico-temperatura"></canvas>
+    </div>
+
+    <!-- Tabela onde todas as leituras recebidas pela API serão exibidas -->
+    <h2>Todas as Leituras</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Motor</th>
+          <th>Corrente (A)</th>
+          <th>Temperatura (°C)</th>
+        </tr>
+      </thead>
+      <tbody id="tabela-leituras">
+        <tr>
+          <td colspan="4" class="vazio">Aguardando leituras...</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    // Endereço da API Flask que armazena as leituras enviadas via POST
+    const API_URL = "https://charts-wins-suitable-leg.trycloudflare.com/listar";
+
+    // Intervalo de atualização automática em milissegundos (2 segundos)
+    const INTERVALO_MS = 2000;
+
+    // Paleta de cores fixas para diferenciar os motores no gráfico
+    // (evitando vermelho puro, reservado para a linha tracejada de limite em 80 °C)
+    const CORES_MOTORES = [
+      "#2563eb", // azul
+      "#16a34a", // verde
+      "#9333ea", // roxo
+      "#ea580c", // laranja
+      "#0891b2", // ciano
+      "#db2777", // rosa
+      "#ca8a04", // mostarda
+      "#4f46e5"  // índigo
+    ];
+
+    // Referências aos elementos da página
+    const containerCartoes = document.getElementById("cartoes-motores");
+    const corpoTabela = document.getElementById("tabela-leituras");
+    const elementoStatus = document.getElementById("status");
+    const contextoGrafico = document.getElementById("grafico-temperatura").getContext("2d");
+
+    // Plugin simples do Chart.js para desenhar a linha horizontal tracejada vermelha em 80 °C
+    const pluginLinhaLimite80 = {
+      id: "linhaLimite80",
+      afterDatasetsDraw(chart) {
+        const { ctx, chartArea, scales } = chart;
+        if (!chartArea || !scales.y) return;
+
+        const y80 = scales.y.getPixelForValue(80);
+
+        // Só desenha se o valor 80 estiver dentro da área visível do eixo Y
+        if (y80 < chartArea.top || y80 > chartArea.bottom) return;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.setLineDash([8, 6]); // linha tracejada
+        ctx.strokeStyle = "#dc2626"; // vermelho
+        ctx.lineWidth = 2;
+        ctx.moveTo(chartArea.left, y80);
+        ctx.lineTo(chartArea.right, y80);
+        ctx.stroke();
+
+        // Rótulo discreto indicando o limite de 80 °C
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#dc2626";
+        ctx.font = "bold 12px Arial, sans-serif";
+        ctx.textAlign = "right";
+        ctx.fillText("Limite 80 °C", chartArea.right - 6, y80 - 6);
+        ctx.restore();
+      }
+    };
+
+    // Instância inicial do gráfico de linha (Chart.js)
+    const graficoTemperatura = new Chart(contextoGrafico, {
+      type: "line",
+      data: {
+        labels: [],
+        datasets: []
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false, // evita piscar o gráfico a cada 2 segundos
+        scales: {
+          x: {
+            title: {
+              display: true,
+              text: "Leituras"
+            }
+          },
+          y: {
+            title: {
+              display: true,
+              text: "Temperatura (°C)"
+            },
+            suggestedMin: 0,
+            suggestedMax: 95 // garante que a linha de 80 °C fique visível
+          }
+        },
+        plugins: {
+          legend: {
+            position: "top"
+          }
+        }
+      },
+      plugins: [pluginLinhaLimite80]
+    });
+
+    // Normaliza o nome do motor caso venha vazio na leitura
+    function obterNomeMotor(leitura) {
+      return leitura.motor ? String(leitura.motor) : "Motor sem nome";
+    }
+
+    // Define a classe CSS e o texto de alerta conforme a temperatura
+    function classificarTemperatura(temperatura) {
+      const valor = Number(temperatura);
+
+      if (Number.isNaN(valor)) {
+        return { classe: "", rotulo: "Sem dados" };
+      }
+      if (valor <= 70) {
+        return { classe: "verde", rotulo: "Normal" };
+      }
+      if (valor <= 80) {
+        return { classe: "amarelo", rotulo: "Atenção" };
+      }
+      return { classe: "vermelho", rotulo: "Crítico" };
+    }
+
+    // Atualiza os cartões com a ÚLTIMA leitura de cada motor
+    function atualizarCartoes(leituras) {
+      containerCartoes.innerHTML = "";
+
+      if (leituras.length === 0) {
+        containerCartoes.innerHTML = `<p class="vazio">Nenhum motor com leitura registrada ainda.</p>`;
+        return;
+      }
+
+      // Percorre todas as leituras sobrescrevendo pelo motor para ficar apenas com a última de cada um
+      const ultimaPorMotor = new Map();
+      leituras.forEach((leitura) => {
+        const nomeMotor = obterNomeMotor(leitura);
+        ultimaPorMotor.set(nomeMotor, leitura);
+      });
+
+      // Cria um cartão para cada motor encontrado
+      ultimaPorMotor.forEach((leitura, nomeMotor) => {
+        const classificacao = classificarTemperatura(leitura.temperatura);
+
+        const cartao = document.createElement("div");
+        cartao.className = `cartao ${classificacao.classe}`;
+
+        const cabecalho = document.createElement("div");
+        cabecalho.className = "cartao-titulo";
+
+        const titulo = document.createElement("h3");
+        titulo.textContent = nomeMotor;
+
+        const badge = document.createElement("span");
+        badge.className = "cartao-badge";
+        badge.textContent = classificacao.rotulo;
+
+        cabecalho.appendChild(titulo);
+        cabecalho.appendChild(badge);
+
+        const metricas = document.createElement("div");
+        metricas.className = "cartao-metricas";
+
+        // Bloco da temperatura em destaque
+        const blocoTemp = document.createElement("div");
+        blocoTemp.className = "metrica";
+        const rotuloTemp = document.createElement("span");
+        rotuloTemp.className = "metrica-rotulo";
+        rotuloTemp.textContent = "Temperatura";
+        const valorTemp = document.createElement("span");
+        valorTemp.className = "metrica-valor";
+        valorTemp.textContent = leitura.temperatura !== undefined ? `${leitura.temperatura} °C` : "-";
+        blocoTemp.appendChild(rotuloTemp);
+        blocoTemp.appendChild(valorTemp);
+
+        // Bloco da corrente em destaque
+        const blocoCorrente = document.createElement("div");
+        blocoCorrente.className = "metrica";
+        const rotuloCorrente = document.createElement("span");
+        rotuloCorrente.className = "metrica-rotulo";
+        rotuloCorrente.textContent = "Corrente";
+        const valorCorrente = document.createElement("span");
+        valorCorrente.className = "metrica-valor";
+        valorCorrente.textContent = leitura.corrente !== undefined ? `${leitura.corrente} A` : "-";
+        blocoCorrente.appendChild(rotuloCorrente);
+        blocoCorrente.appendChild(valorCorrente);
+
+        metricas.appendChild(blocoTemp);
+        metricas.appendChild(blocoCorrente);
+
+        cartao.appendChild(cabecalho);
+        cartao.appendChild(metricas);
+
+        containerCartoes.appendChild(cartao);
+      });
+    }
+
+    // Atualiza o gráfico de linha com a temperatura de cada motor ao longo das leituras
+    function atualizarGrafico(leituras) {
+      // Rótulos do eixo X: Leitura 1, Leitura 2, ...
+      const labels = leituras.map((_, indice) => `#${indice + 1}`);
+
+      // Descobre todos os motores na ordem em que apareceram
+      const motores = [];
+      leituras.forEach((leitura) => {
+        const nomeMotor = obterNomeMotor(leitura);
+        if (!motores.includes(nomeMotor)) {
+          motores.push(nomeMotor);
+        }
+      });
+
+      // Monta uma série (linha) para cada motor com sua própria cor
+      const datasets = motores.map((nomeMotor, indiceMotor) => {
+        const cor = CORES_MOTORES[indiceMotor % CORES_MOTORES.length];
+
+        // Coloca a temperatura nos índices desse motor e null nos demais (spanGaps liga os pontos)
+        const dados = leituras.map((leitura) => {
+          if (obterNomeMotor(leitura) !== nomeMotor) return null;
+          const temp = Number(leitura.temperatura);
+          return Number.isNaN(temp) ? null : temp;
+        });
+
+        return {
+          label: nomeMotor,
+          data: dados,
+          borderColor: cor,
+          backgroundColor: cor,
+          tension: 0.25,
+          spanGaps: true,
+          pointRadius: 4
+        };
+      });
+
+      graficoTemperatura.data.labels = labels;
+      graficoTemperatura.data.datasets = datasets;
+      graficoTemperatura.update();
+    }
+
+    // Atualiza a tabela com o histórico completo de leituras
+    function atualizarTabela(leituras) {
+      corpoTabela.innerHTML = "";
+
+      if (leituras.length === 0) {
+        corpoTabela.innerHTML = `
+          <tr>
+            <td colspan="4" class="vazio">Nenhuma leitura registrada ainda.</td>
+          </tr>
+        `;
+        return;
+      }
+
+      leituras.forEach((leitura, indice) => {
+        const linha = document.createElement("tr");
+
+        const celulaIndice = document.createElement("td");
+        celulaIndice.textContent = indice + 1;
+
+        const celulaMotor = document.createElement("td");
+        celulaMotor.textContent = obterNomeMotor(leitura);
+
+        const celulaCorrente = document.createElement("td");
+        celulaCorrente.textContent = leitura.corrente ?? "-";
+
+        const celulaTemperatura = document.createElement("td");
+        celulaTemperatura.textContent = leitura.temperatura ?? "-";
+
+        linha.appendChild(celulaIndice);
+        linha.appendChild(celulaMotor);
+        linha.appendChild(celulaCorrente);
+        linha.appendChild(celulaTemperatura);
+
+        corpoTabela.appendChild(linha);
+      });
+    }
+
+    // Função principal que busca os dados na API e atualiza cartões, gráfico e tabela
+    async function atualizarLeituras() {
+      try {
+        // Faz a requisição GET /listar para o servidor Flask
+        const resposta = await fetch(API_URL);
+
+        if (!resposta.ok) {
+          throw new Error("Erro HTTP: " + resposta.status);
+        }
+
+        // Converte a resposta JSON em um array JavaScript
+        const leituras = await resposta.json();
+        const lista = Array.isArray(leituras) ? leituras : [];
+
+        // Atualiza os três componentes da tela
+        atualizarCartoes(lista);
+        atualizarGrafico(lista);
+        atualizarTabela(lista);
+
+        // Atualiza a mensagem de status com o horário atual
+        const horaAtual = new Date().toLocaleTimeString("pt-BR");
+        elementoStatus.classList.remove("erro");
+        elementoStatus.textContent = `Última atualização: ${horaAtual} — Total de leituras: ${lista.length}`;
+      } catch (erro) {
+        // Exibe mensagem amigável se o servidor estiver fora do ar ou inacessível
+        elementoStatus.classList.add("erro");
+        elementoStatus.textContent = `Erro ao buscar dados em ${API_URL}: ${erro.message}`;
+      }
+    }
+
+    // =========================================================
+    // Envio manual de leitura via POST em formato JSON
+    // =========================================================
+    const formPost = document.getElementById("form-post-local");
+    const inputIpFinal = document.getElementById("input-ip-final");
+    const checkUsarLocal = document.getElementById("check-usar-local");
+    const checkMotor = document.getElementById("check-motor");
+    const inputMotor = document.getElementById("input-motor");
+    const checkTemperatura = document.getElementById("check-temperatura");
+    const inputTemperatura = document.getElementById("input-temperatura");
+    const checkCorrente = document.getElementById("check-corrente");
+    const inputCorrente = document.getElementById("input-corrente");
+    const jsonPreview = document.getElementById("json-preview");
+    const postFeedback = document.getElementById("post-feedback");
+
+    // Monta a URL de destino usando o final do IP (1 a 255) ou o servidor local
+    function obterUrlDestino() {
+      if (checkUsarLocal.checked) {
+        return "http://127.0.0.1:5000/leitura";
+      }
+      const octeto = Number(inputIpFinal.value);
+      return `http://10.87.39.${octeto}:8000/leitura`;
+    }
+
+    // Monta o objeto JSON apenas com os campos selecionados
+    function montarPayloadJson() {
+      const payload = {};
+
+      if (checkMotor.checked) {
+        payload.motor = inputMotor.value.trim() || "Motor Local";
+      }
+      if (checkTemperatura.checked) {
+        payload.temperatura = Number(inputTemperatura.value);
+      }
+      if (checkCorrente.checked) {
+        payload.corrente = Number(inputCorrente.value);
+      }
+
+      return payload;
+    }
+
+    // Atualiza o estado dos campos e a pré-visualização da requisição JSON na tela
+    function atualizarPreviewJson() {
+      inputIpFinal.disabled = checkUsarLocal.checked;
+      inputMotor.disabled = !checkMotor.checked;
+      inputTemperatura.disabled = !checkTemperatura.checked;
+      inputCorrente.disabled = !checkCorrente.checked;
+
+      const urlDestino = obterUrlDestino();
+      const payload = montarPayloadJson();
+      jsonPreview.textContent = `POST ${urlDestino}\n${JSON.stringify(payload, null, 2)}`;
+    }
+
+    // Atualiza o preview sempre que o usuário alterar o IP, marcar/desmarcar ou digitar algo
+    [
+      inputIpFinal,
+      checkUsarLocal,
+      checkMotor,
+      inputMotor,
+      checkTemperatura,
+      inputTemperatura,
+      checkCorrente,
+      inputCorrente
+    ].forEach((el) => {
+      el.addEventListener("input", atualizarPreviewJson);
+      el.addEventListener("change", atualizarPreviewJson);
+    });
+
+    // Envia a requisição POST em JSON ao clicar no botão
+    formPost.addEventListener("submit", async (evento) => {
+      evento.preventDefault();
+
+      if (!checkUsarLocal.checked) {
+        const octeto = Number(inputIpFinal.value);
+        if (!Number.isInteger(octeto) || octeto < 1 || octeto > 255) {
+          postFeedback.className = "erro";
+          postFeedback.textContent = "Informe um final de IP válido entre 1 e 255.";
+          return;
+        }
+      }
+
+      const urlDestino = obterUrlDestino();
+      const payload = montarPayloadJson();
+
+      if (Object.keys(payload).length === 0) {
+        postFeedback.className = "erro";
+        postFeedback.textContent = "Selecione pelo menos um campo para enviar.";
+        return;
+      }
+
+      postFeedback.className = "";
+      postFeedback.textContent = `Enviando para ${urlDestino}...`;
+
+      try {
+        const resposta = await fetch(urlDestino, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!resposta.ok) {
+          throw new Error("Erro HTTP: " + resposta.status);
+        }
+
+        const horaEnvio = new Date().toLocaleTimeString("pt-BR");
+        postFeedback.className = "sucesso";
+        postFeedback.textContent = `Enviado para ${urlDestino} às ${horaEnvio}!`;
+
+        // Atualiza cartões, gráfico e tabela imediatamente após o envio
+        atualizarLeituras();
+      } catch (erro) {
+        postFeedback.className = "erro";
+        postFeedback.textContent = `Erro ao enviar POST para ${urlDestino}: ${erro.message}`;
+      }
+    });
+
+    // Renderiza a pré-visualização inicial do JSON
+    atualizarPreviewJson();
+
+    // Busca as leituras imediatamente ao abrir a página
+    atualizarLeituras();
+
+    // Repete a busca automaticamente a cada 2 segundos
+    setInterval(atualizarLeituras, INTERVALO_MS);
+  </script>
+</body>
+</html>
